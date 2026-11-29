@@ -1,0 +1,95 @@
+# wuruiwork.github.io（个人博客）的 git 动作档案。
+# flow-runner / git-action 读取此文件，把流程阶段槽位解析成提交、推送、MR 行为。
+# 本机差异写入 profile.local.yaml（不入库）。
+
+version: 1
+
+# 本项目启用的流程。博客内容多为小改动，lite 为主；doc-first 用于大改版，hotfix 用于线上问题。
+flows: [lite, hotfix, doc-first]
+
+# 历史 feature 归档保留策略。
+retention:
+  archive:
+    keep_latest: 20
+    keep_days: 180
+    min_keep: 5
+    mode: ask
+
+git:
+  provider: github
+  push_remote: origin
+  base_branch: main
+  protected: [main]
+  on_base_branch: create      # 从 main 开始走流程时自动切出 feat|fix|docs/... 分支
+  branch:
+    pattern: '^(feat|fix|docs|test|chore|refactor)/[a-z0-9._-]+$'
+    create_from: origin/main
+
+actions:
+  commit:
+    add:
+      deny:
+        - ".env"
+        - ".env.*"
+        - "*.key"
+        - "*.pem"
+        - ".tmp/"
+        - ".skillgate/phase"
+        - ".skillgate/evidence/"
+        - ".skillgate/flow-state.json"
+        - ".claude/flows/profile.local.yaml"
+    message:
+      format: conventional
+      language: zh
+      type_by_stage:
+        brief: docs
+        design: docs
+        tasks: docs
+        plan: docs
+        implement: feat
+        review: chore
+        verify: test
+        archive: docs
+        reproduce: fix
+      scope_by_stage:
+        brief: spec
+        design: spec
+        tasks: spec
+        plan: spec
+        verify: test
+        archive: spec
+  push:
+    remote: origin
+    set_upstream: true
+    forbid_force: true
+  # MR/PR：gh 尚未安装，bindings 里暂时不启用 mr；装好 gh 并登录后可把
+  # archive.finish 改成 [push, mr]。
+  mr:
+    tool: gh
+    targets:
+      - id: review
+        head: current_branch
+        base: origin/main
+        when: always
+    sections: [变更目的, 影响范围, 测试结果, 关联 Issue, 脱敏情况]
+
+# 阶段 × 槽位 -> 动作。
+# 策略：每个阶段本地 commit；全部验证通过、归档收尾时 push 分支。
+# 分支由 git-action 在 main 上自动创建（docs/<feature> 或 feat/<feature>）。
+bindings:
+  brief:     { stage_end: [commit] }
+  design:    { stage_end: [commit] }
+  tasks:     { stage_end: [commit] }
+  plan:      { stage_end: [commit] }
+  implement: { stage_end: [commit] }
+  review:    { stage_end: [commit] }
+  verify:    { stage_end: [commit] }
+  reproduce: { stage_end: [commit] }
+  archive:   { stage_end: [commit], finish: [push] }
+
+  # 交付物类流程的独有阶段（暂不启用 mr）
+  draft:     { stage_end: [commit] }
+  outline:   { stage_end: [commit] }
+  content:   { stage_end: [commit] }
+  build:     { stage_end: [commit] }
+  export:    { stage_end: [commit] }
