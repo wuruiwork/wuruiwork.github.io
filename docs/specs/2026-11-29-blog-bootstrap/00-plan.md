@@ -3,6 +3,7 @@ feature: 2026-11-29-blog-bootstrap
 status: implemented
 created: 2026-11-29
 author: DSH
+archived: 2026-11-29
 ---
 
 # 个人博客首页骨架（GitHub Pages）
